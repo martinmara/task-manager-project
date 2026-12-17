@@ -9,24 +9,10 @@ const props = defineProps({
   tasks: Array,
   teams: Array,
   user: Object,
+  isAdmin: Boolean,
 });
 
-/**
- * Admin check (works with:
- * - props.user.role (single role relation)
- * - props.user.roles (many-to-many)
- * - role name stored as "Admin" or "admin"
- */
-const isAdmin = computed(() => {
-  const u = props.user;
-  if (!u) return false;
-
-  const single = u.role?.name ? String(u.role.name).toLowerCase() : null;
-  if (single === 'admin') return true;
-
-  const list = Array.isArray(u.roles) ? u.roles : [];
-  return list.some(r => (r?.name ? String(r.name).toLowerCase() : '') === 'admin');
-});
+const isAdmin = computed(() => Boolean(props.isAdmin));
 
 // Only show tasks assigned to the user, or all if admin
 const safeTasks = computed(() => {
@@ -57,7 +43,7 @@ const days = computed(() => {
     const dateNum = i - startingDay + 1;
 
     if (dateNum > 0 && dateNum <= daysInMonth) {
-      const fullDate = new Date(year, month, dateNum).toISOString().split('T')[0];
+      const fullDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(dateNum).padStart(2, '0')}`;
 
       const tasksForDay = safeTasks.value.filter(t => {
         if (!t?.due_date) return false;
@@ -133,7 +119,7 @@ function goTo(path) {
                 class="p-3 rounded-lg hover:bg-white/30 transition cursor-pointer flex justify-between items-center"
               >
                 <span>{{ project.name }}</span>
-                <span class="text-sm">{{ project.tasks?.length || 0 }} tasks</span>
+                <span class="text-sm">{{ project.tasks_count || 0 }} tasks</span>
               </div>
             </div>
 
@@ -158,7 +144,7 @@ function goTo(path) {
               >
                 <div>
                   <div class="font-medium">{{ team.name }}</div>
-                  <div class="text-sm">{{ team.users?.length ?? 0 }} members</div>
+                  <div class="text-sm">{{ team.members_count ?? 0 }} members</div>
                 </div>
               </div>
             </div>
@@ -196,7 +182,7 @@ function goTo(path) {
               <div
                 v-for="task in day.tasks"
                 :key="task.id"
-                @click.stop="goTo(`/tasks/${task.id}`)"
+                @click.stop="goTo('/tasks')"
                 class="mt-1 truncate text-xs bg-yellow-400/30 text-yellow-100 rounded px-1 cursor-pointer hover:bg-yellow-400/50 transition"
                 :title="task.title"
               >

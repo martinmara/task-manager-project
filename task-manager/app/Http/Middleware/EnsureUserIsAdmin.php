@@ -9,12 +9,7 @@ class EnsureUserIsAdmin
 {
     public function handle(Request $request, Closure $next)
     {
-        $user = $request->user();
-
-        // Many-to-many roles: roles table contains "Admin"
-        $isAdmin = $user && $user->roles()->where('name', 'Admin')->exists();
-
-        if (!$isAdmin) {
+        if (!$request->user()?->isAdmin()) {
             abort(403);
         }
 

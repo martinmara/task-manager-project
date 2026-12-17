@@ -6,20 +6,12 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 const props = defineProps({
     projects: Array,
     teams: Array,
+    tasks: Array,
+    isAdmin: Boolean,
     user: Object, // ensure user is passed
 })
 
-// Admin check (works with: props.user.role.name or props.user.roles[])
-const isAdmin = computed(() => {
-    const u = props.user
-    if (!u) return false
-
-    const single = u.role?.name ? String(u.role.name).toLowerCase() : null
-    if (single === 'admin') return true
-
-    const list = Array.isArray(u.roles) ? u.roles : []
-    return list.some(r => (r?.name ? String(r.name).toLowerCase() : '') === 'admin')
-})
+const isAdmin = computed(() => Boolean(props.isAdmin))
 
 const form = ref({
     name: '',

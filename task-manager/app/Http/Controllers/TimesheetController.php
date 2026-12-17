@@ -1,56 +1,69 @@
 <?php
+
 namespace App\Http\Controllers;
 
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\Team;
 use App\Models\Timesheet;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Routing\Controller;
-use Inertia\Inertia;
 
 class TimesheetController extends Controller
 {
-    public function __construct()
+    public function index(Request $request)
     {
-        $this->middleware('auth');
+        $user = $request->user()->loadMissing('roles');
+
+        return inertia('Timesheets/Index', [
+            'timesheets' => Timesheet::query()
+                ->where('user_id', $user->id)
+                ->orderByDesc('date')
+                ->orderByDesc('start_time')
+                ->get(),
+            'tasks' => Task::visibleTo($user)->latest()->take(5)->get(),
+            'teams' => Team::visibleTo($user)
+                ->select(['teams.id', 'teams.name', 'teams.description'])
+                ->with('members:id,name')
+                ->withCount('members')
+                ->get(),
+            'projects' => Project::visibleTo($user)->get(),
+            'user' => $user,
+            'isAdmin' => $user->isAdmin(),
+        ]);
     }
 
-public function index()
-{
-    $timesheets = Timesheet::where('user_id', Auth::id())->latest()->get();
-
-    return Inertia::render('Timesheets/Index', [
-        'timesheets' => $timesheets,
-    ]);
-}
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'date' => 'required|date',
-            'start_time' => 'required|date_format:H:i',
-            'end_time' => 'required|date_format:H:i',
-            'notes' => 'nullable|string',
+            'date' => ['required', 'date'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        $validated['user_id'] = Auth::id();
+        Timesheet::create([
+            ...$validated,
+            'user_id' => $request->user()->id,
+        ]);
 
-        $timesheet = Timesheet::create($validated);
-
-        return response()->json(['message' => 'Timesheet submitted successfully!']);
+        return redirect()->route('timesheets.index')->with('success', 'Timesheet submitted successfully.');
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, int $id)
     {
-        $timesheet = Timesheet::findOrFail($id);
+        $timesheet = Timesheet::query()
+            ->where('user_id', $request->user()->id)
+            ->findOrFail($id);
 
         $validated = $request->validate([
-            'date' => 'required|date',
-            'start_time' => 'required|date_format:H:i',
-            'end_time' => 'required|date_format:H:i',
-            'notes' => 'nullable|string',
+            'date' => ['required', 'date'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $timesheet->update($validated);
 
-        return response()->json(['message' => 'Timesheet updated successfully!']);
+        return redirect()->route('timesheets.index')->with('success', 'Timesheet updated successfully.');
     }
 }

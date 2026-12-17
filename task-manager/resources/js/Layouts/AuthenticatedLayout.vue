@@ -23,12 +23,13 @@ const notifications = [
 const props = defineProps({
     user: Object,
     tasks: Array,
-    teams: Array
+    teams: Array,
+    projects: Array
 })
 
 const isAdmin = computed(() =>
     props.user && (
-        (props.user.role && props.user.role.name?.toLowerCase() === 'admin') ||
+        String(props.user.role ?? '').toLowerCase() === 'admin' ||
         (props.user.roles?.some(r => r.name?.toLowerCase() === 'admin'))
     )
 )
@@ -43,11 +44,7 @@ const tasksCompletedToday = computed(() =>
     ).length
 )
 
-const userTeams = computed(() =>
-    isAdmin.value ? (props.teams ?? []) : (props.teams ?? []).filter(team =>
-        team.users?.some(u => u.id === props.user.id)
-    )
-)
+const userTeams = computed(() => props.teams ?? [])
 
 const totalTeams = computed(() => userTeams.value.length)
 

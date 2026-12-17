@@ -1,10 +1,11 @@
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { usePage, router } from '@inertiajs/vue3'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 
-const props = usePage().props
-const timesheets = ref(props.timesheets || [])
+const page = usePage()
+const props = page.props
+const timesheets = computed(() => page.props.timesheets || [])
 const message = ref('')
 const editing = ref(false)
 const editingTimesheetId = ref(null)
@@ -59,7 +60,7 @@ const resetForm = () => {
 </script>
 
 <template>
-  <AuthenticatedLayout  :user="user" :tasks="tasks" :teams="teams" :projects="projects">
+  <AuthenticatedLayout :user="props.user" :tasks="props.tasks" :teams="props.teams" :projects="props.projects">
     <div class="py-12">
       <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
         <!-- Form Section -->

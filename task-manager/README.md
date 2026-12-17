@@ -7,6 +7,16 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Admin account provisioning
+
+The seeders do not create accounts with shared default passwords. To provision an admin intentionally, provide `TASK_MANAGER_SEED_ADMIN_EMAIL` and a unique `TASK_MANAGER_SEED_ADMIN_PASSWORD` of at least 16 characters in the server environment, then run:
+
+```sh
+php artisan db:seed --class=UserSeeder
+```
+
+If configuration is cached, clear it before seeding. Remove the password from the environment after provisioning, then rebuild the configuration cache. Never commit production credentials.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

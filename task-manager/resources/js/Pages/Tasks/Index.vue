@@ -6,21 +6,49 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 const props = defineProps({
     tasks: Array,
     projects: Array,
+    teams: Array,
+    isAdmin: Boolean,
     user: Object
 })
 
-const isAdmin = computed(() =>
-    props.user && (
-        (props.user.role && props.user.role.toLowerCase() === 'admin') ||
-        (props.user.roles?.some(r => r.name?.toLowerCase() === 'admin'))
-    )
-)
+const searchTerm = ref('')
+const statusFilter = ref('all')
+const projectFilter = ref('all')
+const assigneeFilter = ref('all')
+const dueFilter = ref('all')
 
-const visibleTasks = computed(() =>
-    isAdmin.value
-        ? (props.tasks ?? [])
-        : (props.tasks ?? []).filter(t => t.user_id === props.user.id)
-)
+const assignees = computed(() => {
+    const uniqueUsers = new Map()
+    for (const task of props.tasks ?? []) {
+        if (task.user) uniqueUsers.set(task.user.id, task.user)
+    }
+    return [...uniqueUsers.values()].sort((a, b) => a.name.localeCompare(b.name))
+})
+
+const now = new Date()
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+const filteredTasks = computed(() => {
+    const query = searchTerm.value.trim().toLowerCase()
+
+    return (props.tasks ?? []).filter(task => {
+        const dueDate = task.due_date ? String(task.due_date).slice(0, 10) : ''
+        const matchesSearch = !query || [
+            task.title,
+            task.description,
+            task.project?.name,
+            task.user?.name,
+        ].some(value => String(value ?? '').toLowerCase().includes(query))
+        const matchesStatus = statusFilter.value === 'all' || task.status === statusFilter.value
+        const matchesProject = projectFilter.value === 'all' || String(task.project_id) === projectFilter.value
+        const matchesAssignee = assigneeFilter.value === 'all' || String(task.user_id) === assigneeFilter.value
+        const matchesDue = dueFilter.value === 'all'
+            || (dueFilter.value === 'overdue' && dueDate && dueDate < today && task.status !== 'done')
+            || (dueFilter.value === 'upcoming' && dueDate && dueDate >= today && task.status !== 'done')
+            || (dueFilter.value === 'none' && !dueDate)
+
+        return matchesSearch && matchesStatus && matchesProject && matchesAssignee && matchesDue
+    })
+})
 
 const form = ref({
     title: '',
@@ -32,8 +60,9 @@ const form = ref({
 })
 
 const filteredUsers = computed(() => {
-    const project = props.projects.find(p => p.id === form.value.project_id)
-    return project?.team?.users ?? []
+    const project = (props.projects ?? []).find(p => String(p.id) === String(form.value.project_id))
+    const users = [...(project?.team?.members ?? []), ...(project?.team?.owner ? [project.team.owner] : [])]
+    return [...new Map(users.map(user => [user.id, user])).values()]
 })
 
 // Track which comment textarea is open
@@ -114,8 +143,38 @@ function completeTask(id) {
 
                 <div style="margin-bottom: 100px;">
                     <h2 class="text-2xl font-semibold mb-4">All Tasks</h2>
-                    <ul class="space-y-4">
-                        <li v-for="task in visibleTasks" :key="task.id"
+                    <div class="mb-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+                        <input
+                            v-model="searchTerm"
+                            type="search"
+                            placeholder="Search tasks, projects, or assignees"
+                            aria-label="Search tasks"
+                            class="w-full px-4 py-2 bg-gray-900 border border-white/20 rounded text-white placeholder-gray-400"
+                        />
+                        <select v-model="statusFilter" aria-label="Filter by status" class="w-full px-4 py-2 bg-gray-900 border border-white/20 rounded text-white">
+                            <option value="all">All statuses</option>
+                            <option value="todo">To do</option>
+                            <option value="in_progress">In progress</option>
+                            <option value="done">Completed</option>
+                        </select>
+                        <select v-model="projectFilter" aria-label="Filter by project" class="w-full px-4 py-2 bg-gray-900 border border-white/20 rounded text-white">
+                            <option value="all">All projects</option>
+                            <option v-for="project in projects" :key="project.id" :value="String(project.id)">{{ project.name }}</option>
+                        </select>
+                        <select v-model="assigneeFilter" aria-label="Filter by assignee" class="w-full px-4 py-2 bg-gray-900 border border-white/20 rounded text-white">
+                            <option value="all">All assignees</option>
+                            <option v-for="assignee in assignees" :key="assignee.id" :value="String(assignee.id)">{{ assignee.name }}</option>
+                        </select>
+                        <select v-model="dueFilter" aria-label="Filter by due date" class="w-full px-4 py-2 bg-gray-900 border border-white/20 rounded text-white">
+                            <option value="all">Any due date</option>
+                            <option value="overdue">Overdue</option>
+                            <option value="upcoming">Due today or later</option>
+                            <option value="none">No due date</option>
+                        </select>
+                    </div>
+
+                    <ul v-if="filteredTasks.length" class="space-y-4">
+                        <li v-for="task in filteredTasks" :key="task.id"
                             class="bg-gray-900 border border-white/10 rounded-lg p-4 flex justify-between items-start gap-4">
                             <div class="space-y-1">
                                 <div class="text-lg font-semibold text-yellow-400">{{ task.title }}</div>
@@ -123,11 +182,13 @@ function completeTask(id) {
                                     Project: <span class="font-medium">{{ task.project?.name ?? 'Unknown' }}</span> |
                                     Assigned to: <span class="font-medium">{{ task.user?.name ?? 'Unassigned' }}</span>
                                 </div>
-                                <div class="text-xs text-gray-400">Due: {{ task.due_date ?? 'N/A' }}</div>
+                                <div class="text-xs text-gray-400">Due: {{ task.due_date ? String(task.due_date).slice(0, 10) : 'N/A' }}</div>
                                 <p class="text-sm text-gray-200">{{ task.description }}</p>
                                 <p v-if="task.comments" class="text-xs text-gray-400">Comments: {{ task.comments }}</p>
-                                <span v-if="task.status === 'done'"
-                                    class="inline-block mt-2 px-2 py-0.5 bg-green-600 text-white rounded text-xs">Completed</span>
+                                <span
+                                    class="inline-block mt-2 px-2 py-0.5 text-white rounded text-xs"
+                                    :class="task.status === 'done' ? 'bg-green-600' : task.status === 'in_progress' ? 'bg-blue-600' : 'bg-gray-600'"
+                                >{{ task.status === 'done' ? 'Completed' : task.status === 'in_progress' ? 'In progress' : 'To do' }}</span>
                             </div>
                             <div class="flex flex-col gap-2 w-56">
                                 <!-- Add Comment Button and Textarea for assigned user only -->
@@ -176,6 +237,7 @@ function completeTask(id) {
                             </div>
                         </li>
                     </ul>
+                    <p v-else class="text-sm text-gray-400">No tasks match these filters.</p>
                 </div>
             </div>
         </div>

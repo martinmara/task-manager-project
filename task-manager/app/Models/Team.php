@@ -4,13 +4,29 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\User;
 
 class Team extends Model
 {
     use HasFactory;
 
     protected $fillable = ['user_id', 'name', 'description'];
+
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $query) use ($user) {
+            $query->where('teams.user_id', $user->getKey())
+                ->orWhereHas('members', fn (Builder $members) =>
+                    $members->where('users.id', $user->getKey())
+                );
+        });
+    }
 
     // public function members()
     // {
